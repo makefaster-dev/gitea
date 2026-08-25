@@ -6,12 +6,14 @@ package web
 import (
 	"net/http"
 	"strings"
+	"time"
 
 	auth_model "gitea.dev/models/auth"
 	"gitea.dev/models/perm"
 	"gitea.dev/models/unit"
 	"gitea.dev/modules/git"
 	"gitea.dev/modules/graceful"
+	"gitea.dev/modules/httpcache"
 	"gitea.dev/modules/log"
 	"gitea.dev/modules/metrics"
 	"gitea.dev/modules/public"
@@ -160,6 +162,11 @@ func newWebAuthMiddleware() *AuthMiddleware {
 		if ctx.Doer == nil {
 			// ensure the session uid is deleted
 			_ = ctx.Session.Delete(session.KeyUID)
+			// signed-out page content rarely changes within a minute, a short private freshness
+			// window lets repeat visits skip the document round trip entirely
+			if ctx.Req.Method == http.MethodGet && ctx.Data["Flash"] == nil {
+				httpcache.SetCacheControlInHeader(ctx.Resp.Header(), &httpcache.CacheControlOptions{MaxAge: time.Minute})
+			}
 		}
 	}
 	return webAuth

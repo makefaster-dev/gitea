@@ -1,4 +1,3 @@
-import emojis from '../../../assets/emoji.json' with {type: 'json'};
 import {GET} from '../modules/fetch.ts';
 import {showErrorToast} from '../modules/toast.ts';
 import {parseIssuePageInfo} from '../utils.ts';
@@ -12,7 +11,8 @@ function sortAndReduce<T>(map: Map<T, number>): T[] {
   return Array.from(sortedMap.keys()).slice(0, maxMatches);
 }
 
-export function matchEmoji(queryText: string): string[] {
+export async function matchEmoji(queryText: string): Promise<string[]> {
+  const {default: emojis} = await import('../../../assets/emoji.json');
   const query = queryText.toLowerCase().replaceAll('_', ' ');
   if (!query) return emojis.slice(0, maxMatches).map((e) => e.aliases[0]);
 
