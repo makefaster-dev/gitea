@@ -106,6 +106,18 @@ func servePublicAsset(w http.ResponseWriter, req *http.Request, fi os.FileInfo, 
 	httpcache.SetCacheControlInHeader(w.Header(), httpcache.CacheControlForPublicStatic())
 	encodings := parseAcceptEncoding(req.Header.Get("Accept-Encoding"))
 	fiEmbedded, _ := fi.(assetfs.EmbeddedFileInfo)
+	if encodings.Contains("br") && fiEmbedded != nil {
+		// try to provide precompressed brotli content directly from bindata
+		if brotliBytes, ok := fiEmbedded.GetBrotliContent(); ok {
+			rdBrotli := bytes.NewReader(brotliBytes)
+			if w.Header().Get("Content-Type") == "" {
+				w.Header().Set("Content-Type", "application/octet-stream")
+			}
+			w.Header().Set("Content-Encoding", "br")
+			http.ServeContent(w, req, fi.Name(), modtime, rdBrotli)
+			return
+		}
+	}
 	if encodings.Contains("gzip") && fiEmbedded != nil {
 		// try to provide gzip content directly from bindata
 		if gzipBytes, ok := fiEmbedded.GetGzipContent(); ok {

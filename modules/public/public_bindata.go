@@ -5,7 +5,7 @@
 
 package public
 
-//go:generate go run ../../build/generate-bindata.go ../../public bindata.dat
+//go:generate go run ../../build/generate-bindata.go ../../public bindata.dat --brotli
 
 import (
 	"sync"

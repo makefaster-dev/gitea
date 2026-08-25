@@ -21,7 +21,7 @@ func TestEmbed(t *testing.T) {
 	_ = os.WriteFile(tmpDataDir+"/a.txt", []byte("a"), 0o644)
 	_ = os.WriteFile(tmpDataDir+"/foo/bar/b.txt", bytes.Repeat([]byte("a"), 1000), 0o644)
 	_ = os.WriteFile(tmpDataDir+"/foo/c.txt", []byte("c"), 0o644)
-	require.NoError(t, GenerateEmbedBindata(tmpDataDir, tmpDir+"/out.dat"))
+	require.NoError(t, GenerateEmbedBindata(tmpDataDir, tmpDir+"/out.dat", false))
 
 	data, err := os.ReadFile(tmpDir + "/out.dat")
 	require.NoError(t, err)

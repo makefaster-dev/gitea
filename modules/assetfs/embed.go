@@ -17,6 +17,8 @@ import (
 
 	"gitea.dev/modules/json"
 	"gitea.dev/modules/util"
+
+	"github.com/andybalholm/brotli"
 )
 
 type EmbeddedFile interface {
@@ -29,6 +31,7 @@ type EmbeddedFileInfo interface {
 	fs.FileInfo
 	fs.DirEntry
 	GetGzipContent() ([]byte, bool)
+	GetBrotliContent() ([]byte, bool)
 }
 
 type decompressor interface {
@@ -41,11 +44,14 @@ type embeddedFileInfo struct {
 	fs       *embeddedFS
 	fullName string
 	data     []byte
+	brData   []byte
 
 	BaseName   string              `json:"n"`
 	OriginSize int64               `json:"s,omitempty"`
 	DataBegin  int64               `json:"b,omitempty"`
 	DataLen    int64               `json:"l,omitempty"`
+	BrotliBegin int64              `json:"rb,omitempty"`
+	BrotliLen   int64              `json:"rl,omitempty"`
 	Children   []*embeddedFileInfo `json:"c,omitempty"`
 }
 
@@ -55,6 +61,14 @@ func (fi *embeddedFileInfo) GetGzipContent() ([]byte, bool) {
 		return nil, false
 	}
 	return fi.data, true
+}
+
+func (fi *embeddedFileInfo) GetBrotliContent() ([]byte, bool) {
+	// a brotli variant is only stored when it is smaller than the gzip data
+	if fi.BrotliLen == 0 {
+		return nil, false
+	}
+	return fi.brData, true
 }
 
 type EmbeddedFileBase struct {
@@ -171,6 +185,7 @@ func (e *embeddedFS) getFileInfo(fullName string) (*embeddedFileInfo, error) {
 		fi.fs = e
 		fi.fullName = fullName
 		fi.data = e.data[fi.DataBegin : fi.DataBegin+fi.DataLen]
+		fi.brData = e.data[fi.BrotliBegin : fi.BrotliBegin+fi.BrotliLen]
 		e.files[fullName] = fi // do not cache nil, otherwise keeping accessing random non-existing file will cause OOM
 		return fi, nil
 	}
@@ -301,7 +316,7 @@ var GetExecutableModTime = sync.OnceValue(func() (modTime time.Time) {
 	return st.ModTime()
 })
 
-func GenerateEmbedBindata(fsRootPath, outputFile string) error {
+func GenerateEmbedBindata(fsRootPath, outputFile string, withBrotli bool) error {
 	output, err := os.OpenFile(outputFile, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, os.ModePerm)
 	if err != nil {
 		return err
@@ -356,6 +371,25 @@ func GenerateEmbedBindata(fsRootPath, outputFile string) error {
 					return err
 				}
 				outputOffset += child.DataLen
+				if withBrotli && len(outputBytes) < len(data) {
+					var brCompressed bytes.Buffer
+					br := brotli.NewWriterLevel(&brCompressed, brotli.BestCompression)
+					if _, err = br.Write(data); err != nil {
+						return err
+					}
+					if err = br.Close(); err != nil {
+						return err
+					}
+					// only store the brotli variant when it beats the gzip data
+					if brCompressed.Len() < len(outputBytes) {
+						child.BrotliBegin = outputOffset
+						child.BrotliLen = int64(brCompressed.Len())
+						if _, err = output.Write(brCompressed.Bytes()); err != nil {
+							return err
+						}
+						outputOffset += child.BrotliLen
+					}
+				}
 				parent.Children = append(parent.Children, child)
 			}
 		}
