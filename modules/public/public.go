@@ -5,11 +5,14 @@ package public
 
 import (
 	"bytes"
+	"encoding/base64"
+	"html/template"
 	"io"
 	"net/http"
 	"os"
 	"path"
 	"strings"
+	"sync"
 	"time"
 
 	"gitea.dev/modules/assetfs"
@@ -24,6 +27,30 @@ import (
 
 func CustomAssets() *assetfs.Layer {
 	return assetfs.Local("custom", setting.CustomPath, "public")
+}
+
+var inlineDataURICache sync.Map
+
+// AssetInlineDataURI returns a small public asset embedded as a data URI so painting it
+// needs no extra request. It falls back to the asset URL when the file cannot be read.
+func AssetInlineDataURI(relPath string) template.URL {
+	if v, ok := inlineDataURICache.Load(relPath); ok {
+		return v.(template.URL)
+	}
+	var uri string
+	data, err := AssetFS().ReadFile(relPath)
+	if err != nil {
+		log.Error("AssetInlineDataURI: unable to read asset %q: %v", relPath, err)
+		uri = setting.StaticURLPrefix + "/" + relPath
+	} else {
+		mimeType := DetectWellKnownMimeType(path.Ext(relPath))
+		if mimeType == "" {
+			mimeType = "application/octet-stream"
+		}
+		uri = "data:" + mimeType + ";base64," + base64.StdEncoding.EncodeToString(data)
+	}
+	inlineDataURICache.Store(relPath, template.URL(uri))
+	return template.URL(uri)
 }
 
 func AssetFS() *assetfs.LayeredFS {
