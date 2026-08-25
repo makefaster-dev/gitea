@@ -1,11 +1,12 @@
-import {emojiKeys, emojiHTML, emojiString} from './emoji.ts';
+import {loadEmojis, getEmojiKeys, emojiHTML, emojiString} from './emoji.ts';
 import {html, htmlRaw} from '../utils/html.ts';
 import {fetchMentions} from '../utils/match.ts';
 import type {TributeCollection} from 'tributejs';
 import type {Mention} from '../types.ts';
 
 export async function attachTribute(element: HTMLElement) {
-  const {default: Tribute} = await import('tributejs');
+  const [{default: Tribute}] = await Promise.all([import('tributejs'), loadEmojis()]);
+  const emojiKeys = getEmojiKeys();
   const mentionsUrl = element.closest('[data-mentions-url]')?.getAttribute('data-mentions-url');
 
   const emojiCollection: TributeCollection<string> = { // emojis

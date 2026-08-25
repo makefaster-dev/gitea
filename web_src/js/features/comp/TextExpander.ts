@@ -1,5 +1,5 @@
 import {matchEmoji, matchMention, matchIssue} from '../../utils/match.ts';
-import {emojiString} from '../emoji.ts';
+import {emojiString, loadEmojis} from '../emoji.ts';
 import {svg} from '../../svg.ts';
 import {parseIssueHref, parseRepoOwnerPathInfo} from '../../utils.ts';
 import {createElementFromAttrs, createElementFromHTML} from '../../utils/dom.ts';
@@ -77,21 +77,23 @@ export function initTextExpander(expander: TextExpanderElement) {
     if (!e.detail) return;
     const {key, text, provide} = e.detail;
     if (key === ':') {
-      const matches = matchEmoji(text);
-      if (!matches.length) return provide({matched: false});
+      provide((async (): Promise<TextExpanderResult> => {
+        const [matches] = await Promise.all([matchEmoji(text), loadEmojis()]);
+        if (!matches.length) return {matched: false};
 
-      const ul = document.createElement('ul');
-      ul.classList.add('suggestions');
-      for (const name of matches) {
-        const emoji = emojiString(name);
-        const li = document.createElement('li');
-        li.setAttribute('role', 'option');
-        li.setAttribute('data-value', emoji);
-        li.textContent = `${emoji} ${name}`;
-        ul.append(li);
-      }
+        const ul = document.createElement('ul');
+        ul.classList.add('suggestions');
+        for (const name of matches) {
+          const emoji = emojiString(name);
+          const li = document.createElement('li');
+          li.setAttribute('role', 'option');
+          li.setAttribute('data-value', emoji);
+          li.textContent = `${emoji} ${name}`;
+          ul.append(li);
+        }
 
-      provide({matched: true, fragment: ul});
+        return {matched: true, fragment: ul};
+      })());
     } else if (key === '@') {
       provide((async (): Promise<TextExpanderResult> => {
         if (!mentionsUrl) return {matched: false};

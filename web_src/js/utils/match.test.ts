@@ -13,8 +13,8 @@ const testMentions = [
   {key: 'org7 User 7', value: 'org7', name: 'org7', fullname: 'User 7', avatar: 'https://avatar7.com'},
 ];
 
-test('matchEmoji', () => {
-  expect(matchEmoji('')).toMatchInlineSnapshot(`
+test('matchEmoji', async () => {
+  expect(await matchEmoji('')).toMatchInlineSnapshot(`
     [
       "+1",
       "-1",
@@ -25,7 +25,7 @@ test('matchEmoji', () => {
     ]
   `);
 
-  expect(matchEmoji('hea')).toMatchInlineSnapshot(`
+  expect(await matchEmoji('hea')).toMatchInlineSnapshot(`
     [
       "head_shaking_horizontally",
       "head_shaking_vertically",
@@ -36,7 +36,7 @@ test('matchEmoji', () => {
     ]
   `);
 
-  expect(matchEmoji('hear')).toMatchInlineSnapshot(`
+  expect(await matchEmoji('hear')).toMatchInlineSnapshot(`
     [
       "hear_no_evil",
       "heard_mcdonald_islands",
@@ -47,7 +47,7 @@ test('matchEmoji', () => {
     ]
   `);
 
-  expect(matchEmoji('poo')).toMatchInlineSnapshot(`
+  expect(await matchEmoji('poo')).toMatchInlineSnapshot(`
     [
       "poodle",
       "hankey",
@@ -56,13 +56,13 @@ test('matchEmoji', () => {
     ]
   `);
 
-  expect(matchEmoji('1st_')).toMatchInlineSnapshot(`
+  expect(await matchEmoji('1st_')).toMatchInlineSnapshot(`
     [
       "1st_place_medal",
     ]
   `);
 
-  expect(matchEmoji('jellyfis')).toMatchInlineSnapshot(`
+  expect(await matchEmoji('jellyfis')).toMatchInlineSnapshot(`
     [
       "jellyfish",
     ]
